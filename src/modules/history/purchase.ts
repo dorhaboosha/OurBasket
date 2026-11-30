@@ -33,7 +33,7 @@ export async function updateList(seenIds: readonly string[]): Promise<PurchaseOu
         id: string;
         name: string;
         normalizedName: string;
-        quantity: number;
+        quantity: number | null;
         categoryId: string;
         categoryName: string;
         categoryColor: string;

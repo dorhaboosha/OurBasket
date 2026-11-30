@@ -4,7 +4,7 @@ import { appConfig } from "@/config/app.config";
 import { normalizeName } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { bumpRevision } from "@/modules/list/revision";
-import type { ProductDraft } from "./validation";
+import { type ProductDraft, addQuantities } from "./validation";
 
 // Products on the active list (spec 8). Both users may change any product. Every change
 // runs in a transaction that also raises the list revision.
@@ -36,7 +36,8 @@ export type ProductFailure = { ok: false; reason: ProductFailureReason };
 /** Everything needed to put a deleted product back as it was ("undo", spec 8.4). */
 export type DeletedProduct = {
   name: string;
-  quantity: number;
+  /** Null: no set quantity. */
+  quantity: number | null;
   categoryId: string;
   sortOrder: number;
   isChecked: boolean;
@@ -46,7 +47,14 @@ export type DeletedProduct = {
 export type AddOutcome =
   | { kind: "created" }
   /** Already on the list: the quantities were added up, in the product's own category. */
-  | { kind: "merged"; name: string; quantity: number; capped: boolean; categoryName: string };
+  | {
+      kind: "merged";
+      name: string;
+      /** Null when neither had a set quantity. */
+      quantity: number | null;
+      capped: boolean;
+      categoryName: string;
+    };
 
 /**
  * Adds a product (spec 8.1, 8.2). If one with the same normalized name is already on the
@@ -157,7 +165,7 @@ export async function updateProduct(
 /**
  * The + and - buttons (spec 8.4): a relative change the database applies atomically, so
  * presses from both users all count. Going below 1 deletes the product; above 999, it
- * stays at 999.
+ * stays at 999. With no set quantity, + sets 1 and - does nothing.
  */
 export async function changeQuantity(
   id: string,
@@ -166,7 +174,8 @@ export async function changeQuantity(
   return prisma.$transaction(async (tx) => {
     const current = await lockProduct(tx, id);
     if (!current) return { ok: false as const, reason: "notFound" as const };
-    const quantity = current.quantity + delta;
+    if (current.quantity === null && delta === -1) return { ok: true as const };
+    const quantity = current.quantity === null ? 1 : current.quantity + delta;
     if (quantity < 1) {
       const deleted = await deleteLocked(tx, current);
       return { ok: true as const, deleted };
@@ -183,12 +192,13 @@ export async function changeQuantity(
 
 /**
  * A typed quantity (spec 8.4): an absolute value, saved only if the product is still at
- * the version shown. 0 deletes the product.
+ * the version shown. 0 deletes the product; null (an emptied field) leaves it with no set
+ * quantity.
  */
 export async function setQuantity(
   id: string,
   expectedVersion: number,
-  quantity: number,
+  quantity: number | null,
 ): Promise<{ ok: true; deleted?: DeletedProduct } | ProductFailure> {
   return prisma.$transaction(async (tx) => {
     const current = await lockProduct(tx, id);
@@ -303,7 +313,7 @@ export async function clearList(expectedRevision: number): Promise<{ ok: true } 
 type LockedProduct = {
   id: string;
   name: string;
-  quantity: number;
+  quantity: number | null;
   isChecked: boolean;
   categoryId: string;
   sortOrder: number;
@@ -334,18 +344,18 @@ async function deleteLocked(tx: Tx, product: LockedProduct): Promise<DeletedProd
 async function mergeIntoExisting(
   tx: Tx,
   normalizedName: string,
-  quantity: number,
+  quantity: number | null,
 ): Promise<AddOutcome | null> {
   const [existing] = await tx.$queryRaw<
-    { id: string; name: string; quantity: number; categoryId: string }[]
+    { id: string; name: string; quantity: number | null; categoryId: string }[]
   >`
     SELECT id, name, quantity, "categoryId" FROM product
     WHERE "normalizedName" = ${normalizedName} FOR UPDATE`;
   if (!existing) return null;
-  const total = Math.min(existing.quantity + quantity, MAX);
+  const total = addQuantities(existing.quantity, quantity);
   await tx.product.update({
     where: { id: existing.id },
-    data: { quantity: total, version: { increment: 1 } },
+    data: { quantity: total.quantity, version: { increment: 1 } },
   });
   await bumpRevision(tx);
   const category = await tx.category.findUniqueOrThrow({
@@ -356,8 +366,8 @@ async function mergeIntoExisting(
     kind: "merged",
     // The name as listed, not as just typed ("QA חלב", not "qa חלב").
     name: existing.name,
-    quantity: total,
-    capped: existing.quantity + quantity > MAX,
+    quantity: total.quantity,
+    capped: total.capped,
     categoryName: category.name,
   };
 }

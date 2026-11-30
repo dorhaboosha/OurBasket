@@ -91,7 +91,7 @@ export async function changeQuantityAction(id: unknown, delta: unknown): Promise
   return success();
 }
 
-/** A typed quantity; 0 deletes the product. */
+/** A typed quantity; 0 deletes the product, null (an emptied field) clears it. */
 export async function setQuantityAction(
   id: unknown,
   expectedVersion: unknown,
@@ -99,7 +99,7 @@ export async function setQuantityAction(
 ): Promise<ListActionResult> {
   await requireUser();
   if (!isId(id) || !isVersion(expectedVersion)) return failure("notFound");
-  if (!isQuantity(quantity, 0)) {
+  if (quantity !== null && !isQuantity(quantity, 0)) {
     const t = await getTranslations("productErrors");
     return {
       ok: false,
@@ -250,6 +250,10 @@ async function fieldErrors(
 async function addedMessage(name: string, outcome: AddOutcome, created: "added" | "restored") {
   const t = await getTranslations("productMessages");
   if (outcome.kind === "created") return t(created, { name });
+  if (outcome.quantity === null) {
+    // Neither had a set quantity: nothing to add up, it's just already listed.
+    return t("mergedNoQuantity", { name: outcome.name, category: outcome.categoryName });
+  }
   return t(outcome.capped ? "mergedCapped" : "merged", {
     name: outcome.name,
     category: outcome.categoryName,

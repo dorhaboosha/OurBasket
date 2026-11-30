@@ -6,7 +6,8 @@ export type ListProduct = {
   id: string;
   categoryId: string;
   name: string;
-  quantity: number;
+  /** Null: no set quantity (bought by the deal, for example). */
+  quantity: number | null;
   isChecked: boolean;
   version: number;
 };

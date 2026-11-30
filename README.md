@@ -84,11 +84,14 @@ password.
 
 - **The list:** the products by category, each category opened or closed with its header
   (remembered on this device). Search filters as you type, in every category.
-  - Add a product with a name, a quantity (1–999) and a category (none means General).
-    Adding a product that's already listed adds up the quantities instead, up to 999.
+  - Add a product with a name, an optional quantity (1–999) and a category (none means
+    General). Leave the quantity empty for a product bought by the deal: it shows "—".
+    Adding a product that's already listed adds up the quantities instead, up to 999
+    (with no quantity on one side, the other one is kept).
   - Check a product off: it is crossed out and goes to the bottom of its category.
   - `-` and `+` change the quantity by one; presses from both phones all count. The
-    quantity can also be typed; 0 deletes the product.
+    quantity can also be typed; 0 deletes the product, and an empty field removes the
+    quantity. With no quantity, `+` sets 1 and `-` is off.
   - Edit a product's name, quantity or category, or delete it. A delete (also by `-` at 1
     or a typed 0) shows "undo", which puts the product back where it was.
   - Drag a product by its handle to reorder it, or into another category.
@@ -200,7 +203,7 @@ items, stored as snapshots). There is no household table: there is one shared li
 Rules Prisma can't express live in the migration SQL, so they hold even if a bug or a
 direct query tries otherwise:
 
-- Quantities are whole numbers from 1 to 999; names are not blank and at most 60
+- Quantities are whole numbers from 1 to 999, or empty (no set quantity); names are not blank and at most 60
   characters; `list_state` has a single row.
 - A product's name is unique across the whole list, by its normalized form (trimmed,
   spaces collapsed, English lower-cased: [`src/lib/names.ts`](src/lib/names.ts)).

@@ -412,7 +412,8 @@ export function ShoppingList({ initial, palette, quantityMax }: Props) {
                         })
                       }
                       onStep={(delta) => {
-                        const quantity = product.quantity + delta;
+                        // No set quantity: + sets 1 (- is disabled then).
+                        const quantity = product.quantity === null ? 1 : product.quantity + delta;
                         const visible = quantity >= 1 && quantity <= quantityMax;
                         run(
                           () => changeQuantityAction(product.id, delta),
@@ -422,6 +423,15 @@ export function ShoppingList({ initial, palette, quantityMax }: Props) {
                         );
                       }}
                       onTypeQuantity={(text) => {
+                        if (text.trim() === "") {
+                          // An emptied field: no set quantity.
+                          run(() => setQuantityAction(product.id, product.version, null), {
+                            kind: "quantity",
+                            productId: product.id,
+                            quantity: null,
+                          });
+                          return true;
+                        }
                         const quantity = parseQuantity(text);
                         if (quantity === null || quantity > quantityMax) {
                           say({

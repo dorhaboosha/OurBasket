@@ -110,9 +110,12 @@ async function Purchase({ params }: Pick<PageProps<"/history/[id]">, "params">) 
                   data-testid="purchase-item"
                 >
                   <Text overflowWrap="anywhere">{item.productName}</Text>
-                  <Text color="fg.muted" whiteSpace="nowrap">
-                    {t("quantity", { count: item.quantity })}
-                  </Text>
+                  {/* Bought with no set quantity: no number. */}
+                  {item.quantity !== null && (
+                    <Text color="fg.muted" whiteSpace="nowrap">
+                      {t("quantity", { count: item.quantity })}
+                    </Text>
+                  )}
                 </Box>
               ))}
             </Box>

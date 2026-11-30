@@ -21,7 +21,7 @@ async function namesIn(page: Page, category: string) {
 
 async function saved(name: string) {
   const { rows: found } = await db.query<{
-    quantity: number;
+    quantity: number | null;
     isChecked: boolean;
     category: string;
   }>(
@@ -63,7 +63,9 @@ test.describe("adding", () => {
 
     const dialog = await openAddDialog(page);
     await expect(dialog.getByLabel("שם המוצר")).toBeFocused();
-    await expect(dialog.getByLabel("כמות")).toHaveValue("1");
+    // Optional: a new product starts with no set quantity.
+    await expect(dialog.getByLabel("כמות")).toHaveValue("");
+    await expect(dialog.getByText("אפשר להשאיר ריק, למשל כשקונים לפי מבצע.")).toBeVisible();
     await expect(dialog.getByLabel("קטגוריה").locator("option:checked")).toHaveText("🛒 כללי");
     await expect(dialog.getByLabel("קטגוריה").getByRole("option")).toHaveCount(12);
     await dialog.getByLabel("שם המוצר").fill("סוללות");
@@ -71,7 +73,22 @@ test.describe("adding", () => {
 
     await expect(page.getByText("סוללות נוסף לרשימה.")).toBeVisible();
     await expect(row(page, "סוללות")).toBeVisible();
-    expect(await saved("סוללות")).toEqual([{ quantity: 1, isChecked: false, category: "כללי" }]);
+    expect(await saved("סוללות")).toEqual([{ quantity: null, isChecked: false, category: "כללי" }]);
+  });
+
+  test("on a phone the form is as tall as its fields, with its buttons right below @mobile", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "phone-sized screens only");
+    await openList(page);
+    const dialog = await openAddDialog(page);
+    const form = (await dialog.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    // Not full screen: a full-screen form left the buttons far below the fields.
+    expect(form.height).toBeLessThan(viewport.height * 0.75);
+    const category = (await dialog.getByLabel("קטגוריה").boundingBox())!;
+    const add = (await dialog.getByRole("button", { name: "הוספה" }).boundingBox())!;
+    expect(add.y - (category.y + category.height)).toBeLessThan(150);
   });
 
   test("adds with a quantity and a category, at the end of it", async ({ page }) => {
@@ -130,6 +147,45 @@ test.describe("adding", () => {
     await dialog.getByRole("button", { name: "הוספה" }).click();
     await expect(dialog.getByText("כמות היא מספר שלם מ-1 עד 999.")).toBeVisible();
     expect(await saved("לחם")).toEqual([]);
+  });
+});
+
+test.describe("no set quantity", () => {
+  test("a product bought by the deal has none: no number, - off, + sets 1 @mobile", async ({
+    page,
+  }) => {
+    await openList(page);
+    await addThroughForm(page, "רסק עגבניות", undefined, "🥫 מוצרי מזווה");
+    await expect(quantity(page, "רסק עגבניות")).toHaveValue("");
+    await expect(quantity(page, "רסק עגבניות")).toHaveAttribute("placeholder", "—");
+    await expect(page.getByRole("button", { name: "הקטנת הכמות של רסק עגבניות" })).toBeDisabled();
+    expect((await saved("רסק עגבניות"))[0].quantity).toBeNull();
+
+    await page.getByRole("button", { name: "הגדלת הכמות של רסק עגבניות" }).click();
+    await expect(quantity(page, "רסק עגבניות")).toHaveValue("1");
+    await expect.poll(async () => (await saved("רסק עגבניות"))[0]?.quantity).toBe(1);
+  });
+
+  test("emptying the quantity field removes the quantity", async ({ page }) => {
+    await addProduct("מוצרי מזווה", "טונה");
+    await openList(page);
+    await quantity(page, "טונה").fill("");
+    await quantity(page, "טונה").press("Enter");
+    await expect.poll(async () => (await saved("טונה"))[0]?.quantity).toBeNull();
+    await expect(quantity(page, "טונה")).toHaveValue("");
+  });
+
+  test("adding a quantity to a product with none keeps the number", async ({ page }) => {
+    await openList(page);
+    await addThroughForm(page, "רסק עגבניות");
+    await addThroughForm(page, "רסק עגבניות", "4");
+    await expect(
+      page.getByText("רסק עגבניות כבר ברשימה, בקטגוריה כללי: הכמות עודכנה ל-4."),
+    ).toBeVisible();
+    await addThroughForm(page, "חומוס");
+    await addThroughForm(page, "חומוס");
+    await expect(page.getByText("חומוס כבר ברשימה, בקטגוריה כללי.")).toBeVisible();
+    expect((await saved("חומוס"))[0].quantity).toBeNull();
   });
 });
 

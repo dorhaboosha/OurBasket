@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isQuantity, parseQuantity, validateProduct } from "./validation";
+import { addQuantities, isQuantity, parseQuantity, validateProduct } from "./validation";
 
 const valid = { name: "חלב", quantity: 1, categoryId: "c1" };
 
@@ -30,11 +30,16 @@ describe("validateProduct", () => {
     });
   });
 
-  it.each([0, -1, 1000, 1.5, Number.NaN, "2", null])("refuses the quantity %j", (quantity) => {
+  it.each([0, -1, 1000, 1.5, Number.NaN, "2", " "])("refuses the quantity %j", (quantity) => {
     expect(validateProduct({ ...valid, quantity })).toEqual({
       ok: false,
       errors: { quantity: "quantityInvalid" },
     });
+  });
+
+  it.each([null, undefined, ""])("allows no quantity (%j): none is set", (quantity) => {
+    const result = validateProduct({ ...valid, quantity });
+    expect(result.ok && result.draft.quantity).toBeNull();
   });
 
   it("allows quantities 1 to 999", () => {
@@ -65,5 +70,18 @@ describe("parseQuantity", () => {
 
   it.each(["", " ", "2.5", "-1", "+1", "1e3", "abc", "12345", "١٢"])("refuses %j", (text) => {
     expect(parseQuantity(text)).toBeNull();
+  });
+});
+
+describe("addQuantities", () => {
+  it("adds up, capped at 999", () => {
+    expect(addQuantities(2, 3)).toEqual({ quantity: 5, capped: false });
+    expect(addQuantities(990, 20)).toEqual({ quantity: 999, capped: true });
+  });
+
+  it("keeps the quantity there is when the other has none", () => {
+    expect(addQuantities(null, 3)).toEqual({ quantity: 3, capped: false });
+    expect(addQuantities(4, null)).toEqual({ quantity: 4, capped: false });
+    expect(addQuantities(null, null)).toEqual({ quantity: null, capped: false });
   });
 });

@@ -14,7 +14,6 @@ import {
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { dialogFromMdUp } from "@/components/dialog-styles";
 import type { ListCategory, ListProduct } from "@/modules/list/snapshot";
 import type { ProductField } from "@/modules/products/validation";
 import {
@@ -44,9 +43,12 @@ export function ProductFormDialog({ product, gone = false, categories, onClose, 
   const t = useTranslations();
   const nameRef = useRef<HTMLInputElement>(null);
   const general = categories.find((category) => category.isSystem);
+  // No set quantity shows as an empty field.
+  const asText = (value: number | null | undefined) => (value == null ? "" : String(value));
   const initial = {
     name: product?.name ?? "",
-    quantity: String(product?.quantity ?? 1),
+    // Optional: a new product starts with none (bought by the deal, for example).
+    quantity: asText(product?.quantity),
     // A new product starts in General (spec 8.1: no choice means General).
     categoryId: product?.categoryId ?? general?.id ?? "",
   };
@@ -59,7 +61,7 @@ export function ProductFormDialog({ product, gone = false, categories, onClose, 
   if (product && product.version !== base.version) {
     const latest = {
       name: product.name,
-      quantity: String(product.quantity),
+      quantity: asText(product.quantity),
       categoryId: product.categoryId,
     };
     if (name === base.name) setName(latest.name);
@@ -101,17 +103,20 @@ export function ProductFormDialog({ product, gone = false, categories, onClose, 
     // The server checks everything again.
     const errors: Partial<Record<ProductField, string>> = {};
     if (!name.trim()) errors.name = t("productErrors.nameRequired");
+    // Empty is fine (no set quantity); anything typed must be a whole number, 1 to 999.
+    const noQuantity = quantity.trim() === "";
     const typed = /^\s*\d{1,3}\s*$/.test(quantity) ? Number(quantity) : NaN;
-    if (!(typed >= 1)) errors.quantity = t("productErrors.quantityInvalid", { maxQuantity: 999 });
+    if (!noQuantity && !(typed >= 1)) {
+      errors.quantity = t("productErrors.quantityInvalid", { maxQuantity: 999 });
+    }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       if (errors.name) nameRef.current?.focus();
       return;
     }
-    // Only digits count as a number: "2.5" or "" is sent as is and refused by the server.
     const input = {
       name,
-      quantity: /^\s*\d+\s*$/.test(quantity) ? Number(quantity) : quantity,
+      quantity: noQuantity ? null : typed,
       categoryId: categoryId || null,
     };
     void run("save", () =>
@@ -136,14 +141,16 @@ export function ProductFormDialog({ product, gone = false, categories, onClose, 
       closeOnEscape={!pending}
       closeOnInteractOutside={!pending}
       initialFocusEl={() => nameRef.current}
-      size={{ base: "full", md: "md" }}
+      // As tall as the form, on phones too: a full-screen form left the buttons far below
+      // the fields.
+      size="md"
       placement="center"
       scrollBehavior="inside"
     >
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content asChild css={dialogFromMdUp}>
+          <Dialog.Content asChild mx="4">
             <form onSubmit={save} noValidate>
               <Dialog.Header>
                 <Dialog.Title>
@@ -188,6 +195,7 @@ export function ProductFormDialog({ product, gone = false, categories, onClose, 
                     w="24"
                     size="lg"
                   />
+                  <Field.HelperText>{t("productForm.quantityHelp")}</Field.HelperText>
                   <Field.ErrorText>{fieldErrors.quantity}</Field.ErrorText>
                 </Field.Root>
 
