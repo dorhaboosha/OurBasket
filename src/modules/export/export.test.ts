@@ -4,7 +4,7 @@ import { exportText, toExport } from "./export";
 
 const RTL_MARK = String.fromCharCode(0x200f);
 
-function category(name: string, icon: string, products: [string, number, boolean?][]) {
+function category(name: string, icon: string, products: [string, number | null, boolean?][]) {
   return {
     id: name,
     name,
@@ -88,6 +88,22 @@ describe("exportText", () => {
       "",
       `${RTL_MARK}📦 כללי`,
       `${RTL_MARK}• Coca Cola — 2`,
+    ]);
+  });
+
+  it("writes a product with no set quantity without a number", () => {
+    const text = exportText(
+      "OurBasket",
+      toExport([
+        category("מוצרי מזווה", "🥫", [
+          ["רסק עגבניות", null],
+          ["טונה", 3],
+        ]),
+      ]),
+    );
+    expect(text.split("\n").slice(-2)).toEqual([
+      `${RTL_MARK}• רסק עגבניות`,
+      `${RTL_MARK}• טונה — 3`,
     ]);
   });
 });

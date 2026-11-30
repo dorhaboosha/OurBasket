@@ -5,7 +5,8 @@ export type ExportCategory = {
   id: string;
   name: string;
   icon: string;
-  products: { id: string; name: string; quantity: number }[];
+  /** quantity null: no set quantity, shown without a number. */
+  products: { id: string; name: string; quantity: number | null }[];
 };
 
 /**
@@ -40,7 +41,9 @@ export function exportText(title: string, categories: ExportCategory[]): string 
   for (const category of categories) {
     lines.push("", `${category.icon} ${category.name}`);
     for (const product of category.products) {
-      lines.push(`• ${product.name} — ${product.quantity}`);
+      lines.push(
+        product.quantity === null ? `• ${product.name}` : `• ${product.name} — ${product.quantity}`,
+      );
     }
   }
   return lines.map((line) => (line ? RTL_MARK + line : line)).join("\n");

@@ -1,14 +1,12 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
-import { appConfig } from "@/config/app.config";
 import { prisma } from "@/lib/prisma";
 import { bumpRevision } from "@/modules/list/revision";
+import { addQuantities } from "@/modules/products/validation";
 
 // The purchase history (spec 10): records created by "update list" (purchase.ts), read,
 // added back to the list, and deleted. History never changes otherwise: its items are
 // snapshots, not links to products or categories.
-
-const MAX = appConfig.limits.quantityMax;
 
 /** One purchase, as a card on the history screen (spec 10.2). */
 export type HistoryCard = {
@@ -27,7 +25,8 @@ export type HistoryPage = { cards: HistoryCard[]; nextCursor: string | null };
 export type HistoryItem = {
   id: string;
   productName: string;
-  quantity: number;
+  /** Null: bought with no set quantity. */
+  quantity: number | null;
   categoryId: string;
   categoryName: string;
   categoryColor: string;
@@ -171,7 +170,9 @@ async function addRecordToListOnce(recordId: string): Promise<AddToListOutcome> 
     if (!general) throw new Error("The system category is missing");
 
     const names = record.items.map((item) => item.normalizedName);
-    const listed = await tx.$queryRaw<{ id: string; normalizedName: string; quantity: number }[]>`
+    const listed = await tx.$queryRaw<
+      { id: string; normalizedName: string; quantity: number | null }[]
+    >`
       SELECT id, "normalizedName", quantity FROM product
       WHERE "normalizedName" = ANY(${names}::text[])
       ORDER BY id FOR UPDATE`;
@@ -184,11 +185,11 @@ async function addRecordToListOnce(recordId: string): Promise<AddToListOutcome> 
     for (const item of record.items) {
       const existing = byName.get(item.normalizedName);
       if (existing) {
-        const total = existing.quantity + item.quantity;
-        if (total > MAX) capped += 1;
+        const total = addQuantities(existing.quantity, item.quantity);
+        if (total.capped) capped += 1;
         await tx.product.update({
           where: { id: existing.id },
-          data: { quantity: Math.min(total, MAX), version: { increment: 1 } },
+          data: { quantity: total.quantity, version: { increment: 1 } },
         });
         merged += 1;
         continue;

@@ -9,11 +9,14 @@ export type ProductField = "name" | "quantity" | "categoryId";
 
 export type ProductErrorCode = "nameRequired" | "nameTooLong" | "quantityInvalid";
 
-/** A valid product, ready to store. categoryId null means "no category": General. */
+/**
+ * A valid product, ready to store. quantity null means no set quantity (bought by the
+ * deal, for example); categoryId null means "no category": General.
+ */
 export type ProductDraft = {
   name: string;
   normalizedName: string;
-  quantity: number;
+  quantity: number | null;
   categoryId: string | null;
 };
 
@@ -38,11 +41,29 @@ export function parseQuantity(text: string): number | null {
   return Number(trimmed);
 }
 
+/** No set quantity: left empty in a form. */
+export function isNoQuantity(value: unknown): value is null | undefined | "" {
+  return value === null || value === undefined || value === "";
+}
+
+/**
+ * Two quantities added up, as when a listed product is added again (spec 8.2): capped at
+ * 999. With no set quantity on one side, the other one is kept; on both, none.
+ */
+export function addQuantities(
+  a: number | null,
+  b: number | null,
+): { quantity: number | null; capped: boolean } {
+  if (a === null) return { quantity: b, capped: false };
+  if (b === null) return { quantity: a, capped: false };
+  return { quantity: Math.min(a + b, quantityMax), capped: a + b > quantityMax };
+}
+
 export function isId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 64;
 }
 
-/** The add and edit forms: name, quantity (1–999), and an optional category. */
+/** The add and edit forms: name, an optional quantity (1–999), and an optional category. */
 export function validateProduct(input: unknown): ProductValidation {
   const fields = (typeof input === "object" && input !== null ? input : {}) as Record<
     string,
@@ -54,14 +75,19 @@ export function validateProduct(input: unknown): ProductValidation {
   if (!name) errors.name = "nameRequired";
   else if (nameLength(name) > nameMaxLength) errors.name = "nameTooLong";
 
-  const quantity = fields.quantity;
-  if (!isQuantity(quantity)) errors.quantity = "quantityInvalid";
+  const quantity = isNoQuantity(fields.quantity) ? null : fields.quantity;
+  if (quantity !== null && !isQuantity(quantity)) errors.quantity = "quantityInvalid";
 
   const categoryId = isId(fields.categoryId) ? fields.categoryId : null;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    draft: { name, normalizedName: normalizeName(name), quantity: quantity as number, categoryId },
+    draft: {
+      name,
+      normalizedName: normalizeName(name),
+      quantity: quantity as number | null,
+      categoryId,
+    },
   };
 }

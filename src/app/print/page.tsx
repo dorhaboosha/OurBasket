@@ -52,7 +52,8 @@ async function PrintList({ searchParams }: Pick<PageProps<"/print">, "searchPara
             name: category.name,
             products: category.products.map((product) => ({
               name: product.name,
-              quantity: t("quantity", { count: product.quantity }),
+              // No set quantity: no number (the PDF leaves the space empty).
+              quantity: product.quantity === null ? "" : t("quantity", { count: product.quantity }),
             })),
           })),
         }}
@@ -126,7 +127,9 @@ async function PrintList({ searchParams }: Pick<PageProps<"/print">, "searchPara
                   <Text flex="1" overflowWrap="anywhere">
                     {product.name}
                   </Text>
-                  <Text whiteSpace="nowrap">{t("quantity", { count: product.quantity })}</Text>
+                  {product.quantity !== null && (
+                    <Text whiteSpace="nowrap">{t("quantity", { count: product.quantity })}</Text>
+                  )}
                 </Box>
               ))}
             </Box>

@@ -27,7 +27,11 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-function draft(name: string, quantity = 1, categoryId: string | null = null): ProductDraft {
+function draft(
+  name: string,
+  quantity: number | null = 1,
+  categoryId: string | null = null,
+): ProductDraft {
   const result = validateProduct({ name, quantity, categoryId });
   if (!result.ok) throw new Error(`invalid draft ${name}`);
   return result.draft;
@@ -395,5 +399,67 @@ describe("concurrency", () => {
       const errors = results.filter((result) => result.status === "rejected");
       expect(errors.map((error) => String((error as PromiseRejectedResult).reason))).toEqual([]);
     }
+  });
+});
+
+describe("no set quantity", () => {
+  it("adds a product with none", async () => {
+    await addProduct(draft("רסק עגבניות", null));
+    expect((await product("רסק עגבניות")).quantity).toBeNull();
+    const snapshot = await getListSnapshot();
+    const general = snapshot.categories.find((category) => category.isSystem)!;
+    expect(general.products[0]).toMatchObject({ name: "רסק עגבניות", quantity: null });
+  });
+
+  it("keeps the quantity there is when merging, and none when neither has one", async () => {
+    await addProduct(draft("רסק עגבניות", null));
+    expect(await addProduct(draft("רסק עגבניות", 3))).toMatchObject({
+      kind: "merged",
+      quantity: 3,
+      capped: false,
+    });
+    expect(await addProduct(draft("רסק עגבניות", null))).toMatchObject({ quantity: 3 });
+    expect((await product("רסק עגבניות")).quantity).toBe(3);
+
+    await addProduct(draft("טונה", null));
+    expect(await addProduct(draft("טונה", null))).toMatchObject({
+      kind: "merged",
+      quantity: null,
+    });
+    expect((await product("טונה")).quantity).toBeNull();
+  });
+
+  it("+ sets 1, and - does nothing", async () => {
+    await addProduct(draft("רסק עגבניות", null));
+    const paste = await product("רסק עגבניות");
+    expect(await changeQuantity(paste.id, -1)).toEqual({ ok: true });
+    expect(await product("רסק עגבניות")).toMatchObject({ quantity: null, version: paste.version });
+    expect(await changeQuantity(paste.id, 1)).toEqual({ ok: true });
+    expect((await product("רסק עגבניות")).quantity).toBe(1);
+  });
+
+  it("an emptied quantity field leaves the product with none", async () => {
+    await addProduct(draft("רסק עגבניות", 4));
+    const paste = await product("רסק עגבניות");
+    expect(await setQuantity(paste.id, paste.version, null)).toEqual({ ok: true });
+    expect((await product("רסק עגבניות")).quantity).toBeNull();
+  });
+
+  it("an edit can remove the quantity", async () => {
+    await addProduct(draft("רסק עגבניות", 4));
+    const paste = await product("רסק עגבניות");
+    expect(await updateProduct(paste.id, paste.version, draft("רסק עגבניות", null))).toEqual({
+      ok: true,
+    });
+    expect((await product("רסק עגבניות")).quantity).toBeNull();
+  });
+
+  it("undo brings a product back with none", async () => {
+    await addProduct(draft("רסק עגבניות", null));
+    const result = await deleteProduct((await product("רסק עגבניות")).id);
+    if (!result.ok) throw new Error("delete failed");
+    expect(result.deleted.quantity).toBeNull();
+    await restoreProduct(result.deleted);
+    expect((await product("רסק עגבניות")).quantity).toBeNull();
   });
 });

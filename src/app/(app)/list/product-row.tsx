@@ -155,7 +155,8 @@ export function ProductRow({ product, draggable, onCheck, onStep, onTypeQuantity
 
 /**
  * - and + change the quantity by one; the number can also be typed (Enter or leaving the
- * field saves it, Escape undoes the typing).
+ * field saves it, Escape undoes the typing). An empty field is no set quantity: + then
+ * sets 1, and - has nothing to take away.
  */
 function QuantityControl({
   name,
@@ -164,28 +165,29 @@ function QuantityControl({
   onType,
 }: {
   name: string;
-  quantity: number;
+  quantity: number | null;
   onStep: (delta: 1 | -1) => void;
   onType: (text: string) => boolean;
 }) {
   const t = useTranslations("home");
-  const [text, setText] = useState(String(quantity));
+  const asText = (value: number | null) => (value === null ? "" : String(value));
+  const [text, setText] = useState(asText(quantity));
   // A new quantity (from -, +, or the other device) replaces what is shown. Not a remount:
   // the - and + buttons keep keyboard focus between presses.
   const [shown, setShown] = useState(quantity);
   if (quantity !== shown) {
     setShown(quantity);
-    setText(String(quantity));
+    setText(asText(quantity));
   }
 
   function commit() {
-    if (text.trim() === String(quantity)) {
-      setText(String(quantity));
+    if (text.trim() === asText(quantity)) {
+      setText(asText(quantity));
       return;
     }
     // A valid quantity shows at once (optimistic) and comes back as the new prop; anything
     // else shows the saved quantity again, so a refused delete never leaves "0" behind.
-    if (!onType(text)) setText(String(quantity));
+    if (!onType(text)) setText(asText(quantity));
   }
 
   return (
@@ -195,6 +197,7 @@ function QuantityControl({
         variant="ghost"
         size="lg"
         onClick={() => onStep(-1)}
+        disabled={quantity === null}
       >
         <Minus aria-hidden />
       </IconButton>
@@ -204,10 +207,12 @@ function QuantityControl({
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") setText(String(quantity));
+          if (event.key === "Escape") setText(asText(quantity));
         }}
         onFocus={(event) => event.currentTarget.select()}
         aria-label={t("quantity", { name })}
+        // No set quantity: a dash, not a number (bought by the deal, for example).
+        placeholder="—"
         inputMode="numeric"
         autoComplete="off"
         maxLength={4}

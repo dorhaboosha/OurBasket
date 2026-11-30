@@ -36,7 +36,7 @@ async function category(name: string) {
   return found;
 }
 
-async function add(name: string, quantity: number, categoryName: string) {
+async function add(name: string, quantity: number | null, categoryName: string) {
   const result = validateProduct({ name, quantity, categoryId: (await category(categoryName)).id });
   if (!result.ok) throw new Error("invalid");
   await addProduct(result.draft);
@@ -44,7 +44,7 @@ async function add(name: string, quantity: number, categoryName: string) {
 }
 
 /** Lists the products, checks them off and buys them: one history record. */
-async function buy(items: [string, number, string][]) {
+async function buy(items: [string, number | null, string][]) {
   const ids: string[] = [];
   for (const [name, quantity, categoryName] of items) {
     const product = await add(name, quantity, categoryName);
@@ -224,6 +224,37 @@ describe("addRecordToList", () => {
 
   it("reports a deleted record", async () => {
     expect(await addRecordToList(crypto.randomUUID())).toEqual({ ok: false, reason: "notFound" });
+  });
+});
+
+describe("no set quantity in history", () => {
+  it("is kept as bought, and added back to the list as none", async () => {
+    const id = await buy([["רסק עגבניות", null, "מוצרי מזווה"]]);
+    const record = await getHistoryRecord(id);
+    expect(record?.items[0]).toMatchObject({ productName: "רסק עגבניות", quantity: null });
+
+    expect(await addRecordToList(id)).toMatchObject({ ok: true, added: 1 });
+    expect(
+      (await prisma.product.findFirstOrThrow({ where: { name: "רסק עגבניות" } })).quantity,
+    ).toBeNull();
+  });
+
+  it("adding back to a listed product keeps the quantity there is", async () => {
+    const id = await buy([
+      ["רסק עגבניות", null, "מוצרי מזווה"],
+      ["טונה", 2, "מוצרי מזווה"],
+    ]);
+    await add("רסק עגבניות", 3, "מוצרי מזווה");
+    await add("טונה", null, "מוצרי מזווה");
+    expect(await addRecordToList(id)).toMatchObject({ ok: true, merged: 2, capped: 0 });
+    const quantities = await prisma.product.findMany({
+      select: { name: true, quantity: true },
+      orderBy: { name: "asc" },
+    });
+    expect(quantities).toEqual([
+      { name: "טונה", quantity: 2 },
+      { name: "רסק עגבניות", quantity: 3 },
+    ]);
   });
 });
 

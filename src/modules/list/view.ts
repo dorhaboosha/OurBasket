@@ -11,7 +11,7 @@ import type { ListCategory, ListSnapshot } from "./snapshot";
  */
 export type OptimisticChange =
   | { kind: "checked"; productId: string; isChecked: boolean }
-  | { kind: "quantity"; productId: string; quantity: number }
+  | { kind: "quantity"; productId: string; quantity: number | null }
   /** A drag and drop: the products of the categories it changed, in their new order. */
   | { kind: "order"; containers: Containers };
 

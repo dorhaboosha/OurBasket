@@ -118,8 +118,8 @@ model Product {
   name           String
   /// Unique across the whole list, so the same product is never listed twice (spec 8.2).
   normalizedName String   @unique
-  /// 1 to 999.
-  quantity       Int      @default(1)
+  /// 1 to 999, or null: no set quantity (for example, as many as a deal offers).
+  quantity       Int?
   isChecked      Boolean  @default(false)
   sortOrder      Int
   version        Int      @default(1)
@@ -158,7 +158,8 @@ model PurchaseRecordItem {
   purchaseRecord   PurchaseRecord @relation(fields: [purchaseRecordId], references: [id], onDelete: Cascade)
   productName      String
   normalizedName   String
-  quantity         Int
+  /// As on the list: 1 to 999, or null for no set quantity.
+  quantity         Int?
   /// The category's id at the time. Deliberately not a foreign key: it must survive the
   /// category being deleted, and "add to list" finds the category by it (spec 10.4).
   categoryId       String

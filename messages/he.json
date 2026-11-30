@@ -199,7 +199,7 @@
     "createTitle": "מוצר חדש",
     "editTitle": "עריכת מוצר",
     "name": "שם המוצר",
-    "quantity": "כמות",
+    "quantity": "כמות (לא חובה)",
     "category": "קטגוריה",
     "create": "הוספה",
     "save": "שמירה",
@@ -207,7 +207,8 @@
     "cancel": "ביטול",
     "close": "סגירה",
     "delete": "מחיקת המוצר",
-    "deleting": "מוחקים..."
+    "deleting": "מוחקים...",
+    "quantityHelp": "אפשר להשאיר ריק, למשל כשקונים לפי מבצע."
   },
   "clearList": {
     "title": "לנקות את הרשימה?",
@@ -238,6 +239,7 @@
     "restored": "{name} הוחזר לרשימה.",
     "saved": "{name}: השינויים נשמרו.",
     "merged": "{name} כבר ברשימה, בקטגוריה {category}: הכמות עודכנה ל-{quantity}.",
+    "mergedNoQuantity": "{name} כבר ברשימה, בקטגוריה {category}.",
     "mergedCapped": "{name} כבר ברשימה, בקטגוריה {category}: הכמות הוגבלה ל-{quantity}, המקסימום.",
     "deleted": "{name} נמחק מהרשימה.",
     "atMax": "הכמות המקסימלית היא {max}.",
