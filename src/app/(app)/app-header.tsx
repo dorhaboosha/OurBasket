@@ -7,7 +7,16 @@ export async function AppHeader({ displayName }: { displayName: string }) {
   const t = await getTranslations();
 
   return (
-    <Box as="header" borderBottomWidth="1px" px={{ base: "4", md: "6" }} h="14">
+    <Box
+      as="header"
+      borderBottomWidth="1px"
+      px={{ base: "4", md: "6" }}
+      h="14"
+      // In the app added to an iPhone's home screen, iOS softly blurs the area just below
+      // the status bar; a little room above keeps the logo and name out of it. A browser
+      // tab and the computer are unchanged.
+      css={{ "@media (display-mode: standalone)": { marginTop: "1rem" } }}
+    >
       <HStack justify="space-between" h="full" gap="4">
         <HStack gap="2">
           {/* The logo, next to the name that says it (spec 13). */}

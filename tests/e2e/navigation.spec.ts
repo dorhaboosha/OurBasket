@@ -60,3 +60,34 @@ test("lets an iPhone keep the bottom bar above its home indicator @mobile", asyn
     /viewport-fit=cover/,
   );
 });
+
+test("in the installed app the header has room above it; in a browser tab it doesn't @mobile", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header).toHaveCSS("margin-top", "0px");
+
+  // As opened from the home screen (display-mode: standalone), where iOS blurs the area
+  // just below the status bar. Chrome can't emulate that display mode, so this checks for
+  // the rule itself: one that applies to the header and gives it room above.
+  const margins = await header.evaluate((element) =>
+    [...document.styleSheets]
+      .flatMap((sheet) => {
+        try {
+          return [...sheet.cssRules];
+        } catch {
+          return [];
+        }
+      })
+      .filter(
+        (rule): rule is CSSMediaRule =>
+          rule instanceof CSSMediaRule && rule.conditionText.includes("display-mode: standalone"),
+      )
+      .flatMap((rule) => [...rule.cssRules])
+      .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+      .filter((rule) => element.matches(rule.selectorText))
+      .map((rule) => rule.style.marginTop),
+  );
+  expect(margins).toContain("1rem");
+});
