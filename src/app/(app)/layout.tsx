@@ -38,7 +38,14 @@ async function SignedIn({ children }: { children: ReactNode }) {
       pusherCluster={process.env.NEXT_PUBLIC_PUSHER_CLUSTER || "eu"}
       offlineMessage={t("realtime.offline")}
     >
-      <Box minH="100vh">
+      {/* Clear of a notch when the phone is held sideways (viewport-fit=cover). */}
+      <Box
+        minH="100vh"
+        css={{
+          paddingLeft: "env(safe-area-inset-left)",
+          paddingRight: "env(safe-area-inset-right)",
+        }}
+      >
         <AppHeader displayName={user.displayName} />
         <Flex align="stretch" minH="calc(100vh - 3.5rem)">
           <AppNav
@@ -49,8 +56,9 @@ async function SignedIn({ children }: { children: ReactNode }) {
               settings: t("nav.settings"),
             }}
           />
-          {/* On phones, room at the bottom for the fixed navigation bar. */}
-          <Box flex="1" minW="0" pb={{ base: "24", md: "0" }}>
+          {/* On phones, room at the bottom for the fixed navigation bar and, on an iPhone,
+              the home indicator under it. */}
+          <Box flex="1" minW="0" pb={{ base: "calc(6rem + env(safe-area-inset-bottom))", md: "0" }}>
             {children}
           </Box>
         </Flex>

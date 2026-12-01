@@ -30,6 +30,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: appConfig.themeColor,
+  // Lets an iPhone report its safe areas (env(safe-area-inset-*)): without it they are 0,
+  // and the bottom navigation sat on the home indicator. The status bar style is "default",
+  // so the page still starts below the status bar.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -51,3 +51,12 @@ test("on a phone, the navigation is a bar at the bottom of the screen @mobile", 
     })
     .toBe(true);
 });
+
+test("lets an iPhone keep the bottom bar above its home indicator @mobile", async ({ page }) => {
+  await page.goto("/");
+  // Without viewport-fit=cover, iOS reports no safe areas and the bar sits on the indicator.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    "content",
+    /viewport-fit=cover/,
+  );
+});
