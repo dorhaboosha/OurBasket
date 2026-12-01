@@ -30,12 +30,23 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: appConfig.themeColor,
+  // Lets an iPhone report its safe areas (env(safe-area-inset-*)): without it they are 0,
+  // and the bottom navigation sat on the home indicator. The status bar style is "default",
+  // so the page still starts below the status bar.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={appConfig.locale} dir={appConfig.direction} className={heebo.variable}>
-      <body>
+      {/* Every page clear of a notch when the phone is held sideways (viewport-fit=cover).
+          Fixed elements (the bottom navigation, toasts) add their own insets. */}
+      <body
+        style={{
+          paddingLeft: "env(safe-area-inset-left)",
+          paddingRight: "env(safe-area-inset-right)",
+        }}
+      >
         <NextIntlClientProvider>
           <Provider locale={appConfig.intlLocale}>{children}</Provider>
         </NextIntlClientProvider>

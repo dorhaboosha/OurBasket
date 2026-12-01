@@ -75,7 +75,12 @@ export function AppNav({ labels }: { labels: NavLabels }) {
         zIndex="sticky"
         bg="bg"
         borderTopWidth="1px"
-        pb="env(safe-area-inset-bottom)"
+        // Above the iPhone's home indicator, and clear of a notch held sideways.
+        css={{
+          paddingBottom: "env(safe-area-inset-bottom)",
+          paddingLeft: "env(safe-area-inset-left)",
+          paddingRight: "env(safe-area-inset-right)",
+        }}
       >
         {ITEMS.map(({ href, key, icon: Icon }) => {
           const current = isCurrent(pathname, href);

@@ -10,7 +10,14 @@ export const toaster = createToaster({
   placement: "bottom",
   pauseOnPageIdle: true,
   max: 3,
-  offsets: { top: "1rem", left: "1rem", right: "1rem", bottom: "5rem" },
+  // Above the bottom navigation and the iPhone's home indicator under it, and clear of a
+  // notch on either side when the phone is held sideways.
+  offsets: {
+    top: "1rem",
+    left: "calc(1rem + env(safe-area-inset-left))",
+    right: "calc(1rem + env(safe-area-inset-right))",
+    bottom: "calc(5rem + env(safe-area-inset-bottom))",
+  },
 });
 
 export function Toaster({ closeLabel }: { closeLabel: string }) {
