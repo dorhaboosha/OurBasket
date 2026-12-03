@@ -223,6 +223,22 @@ test.describe("quantities", () => {
     ]);
   });
 
+  test("on a phone, the messages are thin @mobile", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "phone-sized screens only");
+    await addProduct("כללי", "סוללות");
+    await openList(page);
+    const height = (text: string) =>
+      page
+        .locator("[data-part=root][data-scope=toast]", { hasText: text })
+        .evaluate((element) => element.getBoundingClientRect().height);
+
+    // One row of 44px buttons, and little around it.
+    await page.getByRole("button", { name: "הקטנת הכמות של סוללות" }).click();
+    await expect.poll(() => height("סוללות נמחק מהרשימה.")).toBeLessThanOrEqual(60);
+    await page.getByRole("button", { name: "בטל" }).click();
+    await expect.poll(() => height("סוללות הוחזר לרשימה.")).toBeLessThanOrEqual(60);
+  });
+
   test("a typed quantity is saved; 0 deletes; anything else is refused", async ({ page }) => {
     await addProduct("כללי", "סוללות");
     await openList(page);

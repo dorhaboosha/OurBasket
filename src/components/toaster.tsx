@@ -28,6 +28,9 @@ export function Toaster({ closeLabel }: { closeLabel: string }) {
           <Toast.Root
             width={{ md: "md" }}
             alignItems="center"
+            // Thin on phones: the buttons are 44px high already, so little room around them.
+            py={{ base: "1.5", md: "4" }}
+            pe={{ base: "1.5", md: "6" }}
             // Chakra's success green (green.600) is 3.3:1 with white text; green.700 is 5:1.
             css={{ "&[data-type=success]": { bg: "green.700" } }}
           >
