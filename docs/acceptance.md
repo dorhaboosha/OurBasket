@@ -34,7 +34,7 @@ Test files: `e2e/…` is in [`tests/e2e`](../tests/e2e), `int/…` in
 | An edit that clashes with the other user's change is refused, without overwriting it | `e2e/list` "a save after someone else…"; `int/products` "refuses a save based on an older version" |
 | Products can be checked and unchecked; a checked one moves to the bottom of its category | `e2e/list` "a checked product is crossed out and goes to the bottom"; `int/products` setChecked |
 | Products can be searched | `e2e/list` "filters as you type, by category, even closed ones" |
-| Products and categories can be reordered | `e2e/list` "moves a product within its category with the keyboard", "drags a product into another category"; `e2e/categories` "moves a category…" |
+| Categories can be reordered; products aren't dragged, and move to another category by editing | `e2e/categories` "moves a category…"; `e2e/list` "products can't be dragged: there is no handle", "changes the name, quantity and category, which moves it" |
 
 ## Categories
 
