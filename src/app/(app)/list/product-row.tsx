@@ -1,17 +1,13 @@
 "use client";
 
 import { Box, Flex, HStack, IconButton, Input, chakra } from "@chakra-ui/react";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { Check, GripVertical, Minus, Pencil, Plus } from "lucide-react";
+import { Check, Minus, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import type { ListProduct } from "@/modules/list/snapshot";
 
 type Props = {
   product: ListProduct;
-  /** False while searching: the order can't be changed on a filtered list. */
-  draggable: boolean;
   onCheck: (isChecked: boolean) => void;
   onStep: (delta: 1 | -1) => void;
   /**
@@ -26,27 +22,13 @@ type Props = {
  * One product (spec 8.4, 8.6): a check box, the name, the quantity with - and +, and
  * edit. On phones the quantity goes under the name.
  */
-export function ProductRow({ product, draggable, onCheck, onStep, onTypeQuantity, onEdit }: Props) {
+export function ProductRow({ product, onCheck, onStep, onTypeQuantity, onEdit }: Props) {
   const t = useTranslations("home");
   const checkboxId = useId();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: product.id, disabled: !draggable || product.isChecked });
 
   return (
     <HStack
       as="li"
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      position="relative"
-      zIndex={isDragging ? "docked" : undefined}
-      shadow={isDragging ? "lg" : undefined}
       bg="bg"
       gap="1"
       py="1"
@@ -56,25 +38,6 @@ export function ProductRow({ product, draggable, onCheck, onStep, onTypeQuantity
       data-testid="product-row"
       data-checked={product.isChecked || undefined}
     >
-      {draggable && !product.isChecked ? (
-        <IconButton
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          aria-label={t("move", { name: product.name })}
-          variant="ghost"
-          size="lg"
-          cursor={isDragging ? "grabbing" : "grab"}
-          touchAction="none"
-          color="fg.muted"
-        >
-          <GripVertical aria-hidden />
-        </IconButton>
-      ) : (
-        // A checked product stays at the bottom: it isn't dragged.
-        <Box w="11" flexShrink={0} />
-      )}
-
       {/* A native check box stretched over the drawn one: the whole 44px square is tappable. */}
       <Box position="relative" w="11" h="11" flexShrink={0} display="grid" placeItems="center">
         <chakra.input

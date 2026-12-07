@@ -14,7 +14,6 @@ import {
   changeQuantity,
   clearList,
   deleteProduct,
-  moveProduct,
   restoreProduct,
   setChecked,
   setQuantity,
@@ -160,26 +159,6 @@ export async function restoreProductAction(deleted: unknown): Promise<ListAction
     isChecked: fields.isChecked,
   });
   return success(await addedMessage(validation.draft.name, outcome, "restored"));
-}
-
-/** Drag and drop: a product's new place, in its own category or another. */
-export async function moveProductAction(
-  id: unknown,
-  toCategoryId: unknown,
-  orderedIds: unknown,
-): Promise<ListActionResult> {
-  await requireUser();
-  if (
-    !isId(id) ||
-    !isId(toCategoryId) ||
-    !Array.isArray(orderedIds) ||
-    orderedIds.length > 1000 ||
-    !orderedIds.every(isId)
-  ) {
-    return failure("orderChanged");
-  }
-  const result = await moveProduct(id, toCategoryId, orderedIds);
-  return result.ok ? success() : failure(result.reason);
 }
 
 /** "Clear list": deletes every product, if the list is as it was when asked. */

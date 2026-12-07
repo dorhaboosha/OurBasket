@@ -26,8 +26,6 @@ export type ProductFailureReason =
   | "stale"
   /** The chosen category was deleted meanwhile. */
   | "categoryNotFound"
-  /** Products were added, moved or deleted since the order was loaded. */
-  | "orderChanged"
   /** The list changed since the "clear list" question was shown. */
   | "listChanged";
 
@@ -240,51 +238,6 @@ export async function deleteProduct(
     const current = await lockProduct(tx, id);
     if (!current) return { ok: false as const, reason: "notFound" as const };
     return { ok: true as const, deleted: await deleteLocked(tx, current) };
-  });
-}
-
-/**
- * Drag and drop (spec 8.7): moves a product into a category (its own or another) and
- * saves that category's new order. orderedIds must be exactly the category's products
- * after the move; if the list changed meanwhile, nothing is saved.
- */
-export async function moveProduct(
-  id: string,
-  toCategoryId: string,
-  orderedIds: readonly string[],
-): Promise<{ ok: true } | ProductFailure> {
-  return prisma.$transaction(async (tx) => {
-    // The destination first, then the moved product and the destination's products, by
-    // id (see the lock order above).
-    const [category] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM category WHERE id = ${toCategoryId} FOR UPDATE`;
-    const locked = await tx.$queryRaw<{ id: string; categoryId: string }[]>`
-      SELECT id, "categoryId" FROM product
-      WHERE id = ${id} OR "categoryId" = ${toCategoryId}
-      ORDER BY id FOR UPDATE`;
-    const current = locked.find((product) => product.id === id);
-    if (!current) return { ok: false as const, reason: "notFound" as const };
-    if (!category) return { ok: false as const, reason: "categoryNotFound" as const };
-
-    const expected = new Set(locked.map((product) => product.id));
-    const sameSet =
-      orderedIds.length === expected.size &&
-      new Set(orderedIds).size === orderedIds.length &&
-      orderedIds.every((productId) => expected.has(productId));
-    if (!sameSet) return { ok: false as const, reason: "orderChanged" as const };
-
-    if (current.categoryId !== toCategoryId) {
-      await tx.product.update({
-        where: { id },
-        data: { categoryId: toCategoryId, version: { increment: 1 } },
-      });
-    }
-    // One at a time: a transaction runs on one connection.
-    for (const [sortOrder, productId] of orderedIds.entries()) {
-      await tx.product.update({ where: { id: productId }, data: { sortOrder } });
-    }
-    await bumpRevision(tx);
-    return { ok: true as const };
   });
 }
 
