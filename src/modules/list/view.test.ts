@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ListSnapshot } from "./snapshot";
-import {
-  applyOptimistic,
-  containerOf,
-  containersOf,
-  moveBetween,
-  newerList,
-  visibleCategories,
-  withContainers,
-} from "./view";
+import { applyOptimistic, newerList, visibleCategories } from "./view";
 
 function product(id: string, categoryId: string, name = id) {
   return { id, categoryId, name, quantity: 1, isChecked: false, version: 1 };
@@ -61,44 +53,6 @@ describe("visibleCategories", () => {
     ]);
     expect(visibleCategories(list, "צהובה")[0].products.map((p) => p.id)).toEqual(["cheese"]);
     expect(visibleCategories(list, "אין כזה")).toEqual([]);
-  });
-});
-
-describe("moveBetween", () => {
-  const containers = containersOf(list.categories);
-
-  it("reorders within a category", () => {
-    expect(moveBetween(containers, "cheese", "milk").dairy).toEqual(["cheese", "milk"]);
-  });
-
-  it("moves to another category, before the product it is over", () => {
-    const moved = moveBetween(containers, "cola", "cheese");
-    expect(moved.dairy).toEqual(["milk", "cola", "cheese"]);
-    expect(moved.general).toEqual([]);
-  });
-
-  it("moves to the end of a category it is over", () => {
-    const moved = moveBetween(containers, "milk", "frozen");
-    expect(moved.frozen).toEqual(["milk"]);
-    expect(containerOf(moved, "milk")).toBe("frozen");
-  });
-
-  it("changes nothing over itself or something unknown", () => {
-    expect(moveBetween(containers, "milk", "milk")).toBe(containers);
-    expect(moveBetween(containers, "milk", "nowhere")).toBe(containers);
-  });
-});
-
-describe("withContainers", () => {
-  it("shows a move at once, with the product's new category", () => {
-    const moved = withContainers(list, moveBetween(containersOf(list.categories), "cola", "milk"));
-    expect(moved.categories[0].products.map((p) => [p.id, p.categoryId])).toEqual([
-      ["cola", "dairy"],
-      ["milk", "dairy"],
-      ["cheese", "dairy"],
-    ]);
-    expect(moved.categories[2].products).toEqual([]);
-    expect(moved.revision).toBe(5);
   });
 });
 

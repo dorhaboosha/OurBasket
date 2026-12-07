@@ -12,24 +12,6 @@ import {
   Text,
   chakra,
 } from "@chakra-ui/react";
-import {
-  type Announcements,
-  DndContext,
-  type DragEndEvent,
-  type DragOverEvent,
-  KeyboardSensor,
-  PointerSensor,
-  type UniqueIdentifier,
-  closestCenter,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
 import { ChevronDown, ListChecks, Plus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -46,21 +28,15 @@ import type { PaletteColor } from "@/config/app.config";
 import type { DeletedProduct } from "@/modules/products/products";
 import type { ListCategory, ListProduct, ListSnapshot } from "@/modules/list/snapshot";
 import {
-  type Containers,
   type OptimisticChange,
   applyOptimistic,
-  containerOf,
-  containersOf,
-  moveBetween,
   newerList,
   visibleCategories,
-  withContainers,
 } from "@/modules/list/view";
 import { parseQuantity } from "@/modules/products/validation";
 import {
   type ListActionResult,
   changeQuantityAction,
-  moveProductAction,
   restoreProductAction,
   setCheckedAction,
   setQuantityAction,
@@ -97,7 +73,6 @@ const COLLAPSED_KEY = "ourbasket:collapsed-categories";
  */
 export function ShoppingList({ initial, palette, quantityMax }: Props) {
   const t = useTranslations();
-  const dndId = useId();
   const { reportRevision } = useRealtime();
   const [list, setList] = useState(initial);
   // A newer list rendered by the server (for example, coming back to this page).
@@ -112,17 +87,13 @@ export function ShoppingList({ initial, palette, quantityMax }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [collapsed, toggleCollapsed] = useCollapsed();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const [drag, setDrag] = useState<{ containers: Containers; start: Containers } | null>(null);
 
   const searching = search.trim() !== "";
   const productCount = shown.categories.reduce((sum, c) => sum + c.products.length, 0);
   const checkedIds = shown.categories.flatMap((category) =>
     category.products.filter((product) => product.isChecked).map((product) => product.id),
   );
-  const dragged = drag ? withContainers(shown, drag.containers) : shown;
-  const sections = drag
-    ? dragged.categories.filter((category) => category.id in drag.containers)
-    : visibleCategories(shown, search);
+  const sections = visibleCategories(shown, search);
 
   /** Shows a list from the server, unless the one shown is newer. */
   function apply(next: ListSnapshot) {
@@ -191,82 +162,6 @@ export function ShoppingList({ initial, palette, quantityMax }: Props) {
     }
     return undefined;
   }
-
-  // ---- drag and drop (spec 8.7) ----
-
-  const sensors = useSensors(
-    // A few pixels of movement first, so a tap on the handle isn't a drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  function onDragStart() {
-    const start = containersOf(visibleCategories(shown, ""));
-    setDrag({ containers: start, start });
-  }
-
-  // Into another category while dragging, so the drop shows where it lands. Within one
-  // category, the sortable list animates the move itself; it is applied on drop.
-  function onDragOver({ active, over }: DragOverEvent) {
-    if (!over) return;
-    setDrag((current) => {
-      if (!current) return current;
-      const from = containerOf(current.containers, String(active.id));
-      const to = containerOf(current.containers, String(over.id));
-      if (!from || !to || from === to) return current;
-      return {
-        ...current,
-        containers: moveBetween(current.containers, String(active.id), String(over.id)),
-      };
-    });
-  }
-
-  function onDragEnd({ active, over }: DragEndEvent) {
-    const current = drag;
-    setDrag(null);
-    if (!current || !over) return;
-    const id = String(active.id);
-    const from = containerOf(current.start, id);
-    // Into another category, onDragOver has already placed it; within its own category,
-    // the drop decides its place.
-    const containers =
-      containerOf(current.containers, id) === from
-        ? moveBetween(current.containers, id, String(over.id))
-        : current.containers;
-    const to = containerOf(containers, id);
-    if (!to || !from) return;
-    if (to === from && containers[to].join() === current.start[from].join()) return;
-    // Shown at once until the server answers; if the answer is an error, or never comes,
-    // the confirmed list shows again.
-    const changed = { [from]: containers[from], [to]: containers[to] };
-    run(() => moveProductAction(id, to, containers[to]), { kind: "order", containers: changed });
-  }
-
-  const nameOf = (id: UniqueIdentifier) => findProduct(String(id))?.product.name ?? "";
-  const categoryNameOf = (id: UniqueIdentifier) => {
-    const key = drag ? containerOf(drag.containers, String(id)) : undefined;
-    return shown.categories.find((category) => category.id === key)?.name ?? "";
-  };
-  // Read aloud by screen readers while moving a product with the keyboard.
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => t("productReorder.start", { name: nameOf(active.id) }),
-    onDragOver: ({ active, over }) =>
-      over
-        ? t("productReorder.over", {
-            name: nameOf(active.id),
-            target: nameOf(over.id) || categoryNameOf(over.id),
-            category: categoryNameOf(over.id),
-          })
-        : undefined,
-    onDragEnd: ({ active, over }) =>
-      over
-        ? t("productReorder.end", {
-            name: nameOf(active.id),
-            category: categoryNameOf(active.id),
-          })
-        : undefined,
-    onDragCancel: ({ active }) => t("productReorder.cancel", { name: nameOf(active.id) }),
-  };
 
   // The product being edited, as it is now; none if it was deleted or bought on the other
   // phone meanwhile. The form then stays open with what was typed, and says so.
@@ -372,93 +267,71 @@ export function ShoppingList({ initial, palette, quantityMax }: Props) {
           </Button>
         </Stack>
       ) : (
-        <DndContext
-          id={dndId}
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={onDragStart}
-          onDragOver={onDragOver}
-          onDragEnd={onDragEnd}
-          onDragCancel={() => setDrag(null)}
-          accessibility={{
-            announcements,
-            screenReaderInstructions: { draggable: t("productReorder.instructions") },
-          }}
-        >
-          <Stack gap="3">
-            {sections.map((category) => (
-              <CategorySection
-                key={category.id}
-                category={category}
-                color={palette.find((c) => c.key === category.color)?.value ?? "gray"}
-                open={searching || !collapsed.has(category.id)}
-                searching={searching}
-                onToggle={() => toggleCollapsed(category.id)}
-              >
-                <SortableContext
-                  items={category.products.map((product) => product.id)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  {category.products.map((product) => (
-                    <ProductRow
-                      key={product.id}
-                      product={product}
-                      draggable={!searching}
-                      onCheck={(isChecked) =>
-                        run(() => setCheckedAction(product.id, isChecked), {
-                          kind: "checked",
-                          productId: product.id,
-                          isChecked,
-                        })
-                      }
-                      onStep={(delta) => {
-                        // No set quantity: + sets 1 (- is disabled then).
-                        const quantity = product.quantity === null ? 1 : product.quantity + delta;
-                        const visible = quantity >= 1 && quantity <= quantityMax;
-                        run(
-                          () => changeQuantityAction(product.id, delta),
-                          visible
-                            ? { kind: "quantity", productId: product.id, quantity }
-                            : undefined,
-                        );
-                      }}
-                      onTypeQuantity={(text) => {
-                        if (text.trim() === "") {
-                          // An emptied field: no set quantity.
-                          run(() => setQuantityAction(product.id, product.version, null), {
-                            kind: "quantity",
-                            productId: product.id,
-                            quantity: null,
-                          });
-                          return true;
-                        }
-                        const quantity = parseQuantity(text);
-                        if (quantity === null || quantity > quantityMax) {
-                          say({
-                            type: "error",
-                            title: t("productErrors.quantityTyped", { max: quantityMax }),
-                            closable: true,
-                          });
-                          return false;
-                        }
-                        run(
-                          () => setQuantityAction(product.id, product.version, quantity),
-                          quantity > 0
-                            ? { kind: "quantity", productId: product.id, quantity }
-                            : undefined,
-                        );
-                        // 0 isn't shown: the product goes once the server deletes it, or
-                        // stays, showing its quantity, if the delete is refused.
-                        return quantity > 0;
-                      }}
-                      onEdit={() => setDialog({ kind: "edit", product })}
-                    />
-                  ))}
-                </SortableContext>
-              </CategorySection>
-            ))}
-          </Stack>
-        </DndContext>
+        <Stack gap="3">
+          {sections.map((category) => (
+            <CategorySection
+              key={category.id}
+              category={category}
+              color={palette.find((c) => c.key === category.color)?.value ?? "gray"}
+              open={searching || !collapsed.has(category.id)}
+              searching={searching}
+              onToggle={() => toggleCollapsed(category.id)}
+            >
+              {category.products.map((product) => (
+                <ProductRow
+                  key={product.id}
+                  product={product}
+                  onCheck={(isChecked) =>
+                    run(() => setCheckedAction(product.id, isChecked), {
+                      kind: "checked",
+                      productId: product.id,
+                      isChecked,
+                    })
+                  }
+                  onStep={(delta) => {
+                    // No set quantity: + sets 1 (- is disabled then).
+                    const quantity = product.quantity === null ? 1 : product.quantity + delta;
+                    const visible = quantity >= 1 && quantity <= quantityMax;
+                    run(
+                      () => changeQuantityAction(product.id, delta),
+                      visible ? { kind: "quantity", productId: product.id, quantity } : undefined,
+                    );
+                  }}
+                  onTypeQuantity={(text) => {
+                    if (text.trim() === "") {
+                      // An emptied field: no set quantity.
+                      run(() => setQuantityAction(product.id, product.version, null), {
+                        kind: "quantity",
+                        productId: product.id,
+                        quantity: null,
+                      });
+                      return true;
+                    }
+                    const quantity = parseQuantity(text);
+                    if (quantity === null || quantity > quantityMax) {
+                      say({
+                        type: "error",
+                        title: t("productErrors.quantityTyped", { max: quantityMax }),
+                        closable: true,
+                      });
+                      return false;
+                    }
+                    run(
+                      () => setQuantityAction(product.id, product.version, quantity),
+                      quantity > 0
+                        ? { kind: "quantity", productId: product.id, quantity }
+                        : undefined,
+                    );
+                    // 0 isn't shown: the product goes once the server deletes it, or
+                    // stays, showing its quantity, if the delete is refused.
+                    return quantity > 0;
+                  }}
+                  onEdit={() => setDialog({ kind: "edit", product })}
+                />
+              ))}
+            </CategorySection>
+          ))}
+        </Stack>
       )}
 
       {dialog?.kind === "add" && (
@@ -510,7 +383,7 @@ export function ShoppingList({ initial, palette, quantityMax }: Props) {
 
 /**
  * A category's part of the list (spec 6.1): its emoji, name, color and product count,
- * opened and closed with its header. Products can be dropped on it, even when closed.
+ * opened and closed with its header.
  */
 function CategorySection({
   category,
@@ -529,7 +402,6 @@ function CategorySection({
 }) {
   const t = useTranslations("home");
   const id = useId();
-  const { setNodeRef, isOver } = useDroppable({ id: category.id });
   const count = category.products.length;
   const checked = category.products.filter((product) => product.isChecked).length;
 
@@ -550,15 +422,12 @@ function CategorySection({
   return (
     <Box
       as="section"
-      ref={setNodeRef}
       aria-labelledby={`${id}-heading`}
       bg="bg"
       borderWidth="1px"
       borderInlineStartWidth="6px"
       borderInlineStartColor={color}
       borderRadius="md"
-      outline={isOver ? "2px dashed" : undefined}
-      outlineColor="brand"
       data-testid="category-section"
     >
       <Heading as="h2" size="md" id={`${id}-heading`}>

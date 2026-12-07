@@ -94,7 +94,8 @@ password.
     quantity. With no quantity, `+` sets 1 and `-` is off.
   - Edit a product's name, quantity or category, or delete it. A delete (also by `-` at 1
     or a typed 0) shows "undo", which puts the product back where it was.
-  - Drag a product by its handle to reorder it, or into another category.
+  - Products aren't dragged: a new one goes to the end of its category, and editing it
+    to another category moves it to the end there.
   - "Clear list" deletes every product after asking. It isn't a purchase: history stays.
   - "Update list" (on once something is checked off) asks first, then records the checked
     products in a new history record, as they are (names, quantities, categories), and

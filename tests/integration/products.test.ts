@@ -8,7 +8,6 @@ import {
   changeQuantity,
   clearList,
   deleteProduct,
-  moveProduct,
   restoreProduct,
   setChecked,
   setQuantity,
@@ -282,43 +281,6 @@ describe("deleteProduct and restoreProduct", () => {
   });
 });
 
-describe("moveProduct", () => {
-  it("reorders within a category", async () => {
-    for (const name of ["א", "ב", "ג"]) await addProduct(draft(name));
-    const [a, b, c] = await Promise.all(["א", "ב", "ג"].map(product));
-    expect(await moveProduct(c.id, c.categoryId, [c.id, a.id, b.id])).toEqual({ ok: true });
-    expect(await shown()).toEqual({ כללי: ["ג", "א", "ב"] });
-  });
-
-  it("moves a product to another category, in the given place", async () => {
-    const dairy = await categoryId("מוצרי חלב");
-    await addProduct(draft("חלב", 1, dairy));
-    await addProduct(draft("גבינה", 1, dairy));
-    await addProduct(draft("שמנת"));
-    const [milk, cheese, cream] = await Promise.all(["חלב", "גבינה", "שמנת"].map(product));
-
-    expect(await moveProduct(cream.id, dairy, [milk.id, cream.id, cheese.id])).toEqual({
-      ok: true,
-    });
-    expect(await shown()).toEqual({ "מוצרי חלב": ["חלב", "שמנת", "גבינה"] });
-    expect((await product("שמנת")).version).toBe(cream.version + 1);
-  });
-
-  it("saves nothing if the category's products changed meanwhile", async () => {
-    const dairy = await categoryId("מוצרי חלב");
-    await addProduct(draft("חלב", 1, dairy));
-    await addProduct(draft("שמנת"));
-    const [milk, cream] = await Promise.all(["חלב", "שמנת"].map(product));
-    await addProduct(draft("גבינה", 1, dairy)); // added on another device
-
-    expect(await moveProduct(cream.id, dairy, [cream.id, milk.id])).toEqual({
-      ok: false,
-      reason: "orderChanged",
-    });
-    expect(await shown()).toEqual({ "מוצרי חלב": ["חלב", "גבינה"], כללי: ["שמנת"] });
-  });
-});
-
 describe("clearList", () => {
   it("deletes every product, checked or not, and keeps history", async () => {
     await addProduct(draft("חלב"));
@@ -359,9 +321,10 @@ describe("concurrency", () => {
     for (const name of ["א", "ב", "ג"]) await addProduct(draft(name));
     const result = await deleteProduct((await product("ב")).id);
     if (!result.ok) throw new Error("delete failed");
-    // Meanwhile "ג" was dragged into "ב"'s old place.
+    // Meanwhile the order changed: "ג" took "ב"'s old place.
     const [a, c] = await Promise.all(["א", "ג"].map(product));
-    await moveProduct(c.id, c.categoryId, [c.id, a.id]);
+    await prisma.product.update({ where: { id: c.id }, data: { sortOrder: 0 } });
+    await prisma.product.update({ where: { id: a.id }, data: { sortOrder: 1 } });
     expect(await shown()).toEqual({ כללי: ["ג", "א"] });
 
     await restoreProduct(result.deleted);
@@ -391,7 +354,6 @@ describe("concurrency", () => {
         changeQuantity(milk.id, 1),
         changeQuantity(cheese.id, -1),
         setChecked(yogurt.id, true),
-        moveProduct(yogurt.id, dairy, [yogurt.id, cheese.id, milk.id]),
         updateProduct(milk.id, milk.version, draft("חלב 1%", 3, dairy)),
         clearList(await revision()),
         addProduct(draft("שמנת", 1, dairy)),

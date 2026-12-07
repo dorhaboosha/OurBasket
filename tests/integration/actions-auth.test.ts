@@ -93,7 +93,6 @@ function calls(ids: Ids): Record<string, () => Promise<unknown>> {
         sortOrder: 0,
         isChecked: false,
       }),
-    moveProductAction: () => listActions.moveProductAction(ids.cheese, ids.general, [ids.cheese]),
     clearListAction: () => listActions.clearListAction(3),
     updateListAction: () => listActions.updateListAction([ids.milk]),
     loadHistoryAction: () => historyActions.loadHistoryAction(null),

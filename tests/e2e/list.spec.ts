@@ -508,45 +508,17 @@ test.describe("clearing the list", () => {
 });
 
 test.describe("ordering", () => {
-  test("moves a product within its category with the keyboard", async ({ page }) => {
-    for (const name of ["חלב", "גבינה", "יוגורט"]) await addProduct("מוצרי חלב", name);
-    await openList(page);
-    await page.getByRole("button", { name: "הזזת חלב" }).focus();
-    await page.keyboard.press("Space");
-    // "Picked up", soon replaced by "over itself": the live region keeps only the latest.
-    await expect(page.getByText(/^(הרמתם את חלב\.|חלב מעל חלב)/)).toBeAttached();
-    await page.keyboard.press("ArrowDown");
-    await expect(page.getByText("חלב מעל גבינה", { exact: false })).toBeAttached();
-    await page.keyboard.press("Space");
-
-    await expect.poll(() => namesIn(page, "מוצרי חלב")).toEqual(["גבינה", "חלב", "יוגורט"]);
-    await expect
-      .poll(async () => {
-        const { rows: order } = await db.query(`SELECT name FROM product ORDER BY "sortOrder"`);
-        return order.map((r) => r.name);
-      })
-      .toEqual(["גבינה", "חלב", "יוגורט"]);
-  });
-
-  test("drags a product into another category", async ({ page }) => {
+  test("products can't be dragged: there is no handle @mobile", async ({ page }) => {
     await addProduct("מוצרי חלב", "חלב");
     await addProduct("מוצרי חלב", "גבינה");
-    await addProduct("כללי", "שמנת");
     await openList(page);
-
-    const handle = page.getByRole("button", { name: "הזזת שמנת" });
-    const target = row(page, "גבינה");
-    const from = (await handle.boundingBox())!;
-    const to = (await target.boundingBox())!;
-    const x = from.x + from.width / 2;
-    await page.mouse.move(x, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(x, from.y + from.height / 2 - 10, { steps: 5 });
-    await page.mouse.move(x, to.y + to.height / 3, { steps: 25 });
-    await page.mouse.up();
-
-    await expect.poll(async () => (await saved("שמנת"))[0]?.category).toBe("מוצרי חלב");
-    await expect.poll(() => namesIn(page, "מוצרי חלב")).toEqual(["חלב", "שמנת", "גבינה"]);
-    await expect(section(page, "כללי")).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(2);
+    // The row starts with its check box. Another category is chosen in the edit form
+    // (see "changes the name, quantity and category, which moves it").
+    await expect(page.getByRole("button", { name: /^הזזת / })).toHaveCount(0);
+    await expect(row(page, "חלב").locator("button, input").first()).toHaveAttribute(
+      "type",
+      "checkbox",
+    );
   });
 });
